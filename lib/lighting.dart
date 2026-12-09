@@ -137,8 +137,8 @@ class LightingPainter extends CustomPainter {
       }else if(light.kind==LightKind.sharpy){
         // The head swings around its lower mechanical pivot, not around the light lens.
         final u=size.width*light.size;
-        final pivot=Offset(0,u*.045);
-        if(light.showBody)sprite(canvas,'sharpy_base',Rect.fromCenter(center:Offset(0,u*.055),width:u*.26,height:u*.26));
+        final pivot=Offset(0,u*.012);
+        if(light.showBody)sprite(canvas,'sharpy_base',Rect.fromCenter(center:Offset(0,u*.055),width:u*.24,height:u*.24));
         canvas.translate(pivot.dx,pivot.dy);
         canvas.rotate(sweep*math.pi/180);
         canvas.translate(-pivot.dx,-pivot.dy);
@@ -185,7 +185,7 @@ class LightingPainter extends CustomPainter {
   void beam(Canvas c,Size s,StageLight l,double power){
     final u=s.width*l.size;
     final length=s.height*1.6;
-    final aperture=u*.041;
+    final aperture=u*.040;
     final gain=power*l.beamGain;
     final spread=s.width*.026*l.beamWidth;
     final count=l.effect==FixtureEffect.prism?5:1;

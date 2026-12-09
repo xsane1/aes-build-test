@@ -24,3 +24,5 @@ Three-leaf rotating maple leaf / SP511-style light and four-leaf honeycomb fan, 
 
 ## Fixture update
 Wheel wing and center lens assets split; the center stays stationary. Individual fixture programs, beam gain (0–400%), width, soft edges, sweep range, color cycle and prism-style split beams. Blinder per-eye chase/alternate with softened pulses. All effects are 2D visual simulations; no rapid strobe, real DMX, or music input. Existing project JSON fields default safely when absent. Manual APK workflow unchanged.
+
+PAR and beam fixture artwork refined against front-view 54-LED PAR and 230W 7R moving-head product references: full yoke, optical bezel, reflector facets, side knobs, controls and vents. Original SVG artwork, not product photography. Renderer aligns the 54 PAR emitters to the corresponding lens positions. Actual device rendering and visual acceptance remain untested.
