@@ -21,3 +21,6 @@ Next increment: reusable realistic fixture textures and masks, improved beam sha
 
 ## Fixture references
 Three-leaf rotating maple leaf / SP511-style light and four-leaf honeycomb fan, based on supplied visual references and https://www.djlightsindia.com/product/led-par-lights-sp511-retro/ and https://shop.osmicproductions.com.au/product/four-leaf-rotating-led-retro-effect-light-leaf-4/. No retailer images or logos are bundled.
+
+## Fixture update
+Wheel wing and center lens assets split; the center stays stationary. Individual fixture programs, beam gain (0–400%), width, soft edges, sweep range, color cycle and prism-style split beams. Blinder per-eye chase/alternate with softened pulses. All effects are 2D visual simulations; no rapid strobe, real DMX, or music input. Existing project JSON fields default safely when absent. Manual APK workflow unchanged.

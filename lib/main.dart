@@ -152,7 +152,7 @@ class _EditorState extends State<Editor> with SingleTickerProviderStateMixin,Wid
     final i=lights.length;
     setState((){
       lights=[...lights,StageLight(kind:kind,x:.3+(i%5)*.1,y:.35+(i~/5%5)*.1,
-        color:kind==LightKind.blinder?const Color(0xffffd29a):const Color(0xff66aaff))];
+        color:kind==LightKind.blinder?const Color(0xffffd29a):kind==LightKind.sharpy?const Color(0xfff5f5ff):const Color(0xff66aaff))];
       selected=lights.length-1;editing=true;
     });
   }
@@ -244,7 +244,7 @@ class _EditorState extends State<Editor> with SingleTickerProviderStateMixin,Wid
               IconButton(tooltip:'Delete light',onPressed:remove,icon:const Icon(Icons.delete_outline))]),
             Wrap(spacing:10,runSpacing:8,children:[
               for(final c in [const Color(0xfff5f5ff),const Color(0xff66aaff),const Color(0xffff4540),
-                const Color(0xff4bff75),const Color(0xffffcb55),const Color(0xffbd65ff)])
+                const Color(0xff4bff75),const Color(0xffffcb55),const Color(0xffbd65ff),const Color(0xff00d9ff),const Color(0xffff359a),const Color(0xffff8326)])
                 InkWell(onTap:()=>modify((x)=>x.copyWith(color:c)),borderRadius:BorderRadius.circular(20),
                   child:Container(width:32,height:32,decoration:BoxDecoration(shape:BoxShape.circle,color:c,
                     border:Border.all(color:l.color==c?Colors.white:Colors.transparent,width:3))))
@@ -264,6 +264,23 @@ class _EditorState extends State<Editor> with SingleTickerProviderStateMixin,Wid
             if(l.kind==LightKind.retroWheel||(l.kind==LightKind.sharpy&&l.gobo))
               slider('Rotation',l.rotationSpeed,-2,2,(v)=>modify((x)=>x.copyWith(rotationSpeed:v)),
                 suffix:l.rotationSpeed==0?'Stop':l.rotationSpeed>0?'CW':'CCW'),
+            const SizedBox(height:8),
+            Text('Fixture effect',style:Theme.of(context).textTheme.titleSmall),
+            Wrap(spacing:6,runSpacing:4,children:[
+              for(final e in FixtureEffect.values.where((e)=>l.kind==LightKind.sharpy||
+                ![FixtureEffect.sweep,FixtureEffect.figureEight,FixtureEffect.prism,FixtureEffect.gobo].contains(e)))
+                ChoiceChip(label:Text(switch(e){FixtureEffect.followShow=>'Auto show',FixtureEffect.colorCycle=>'Color cycle',
+                  FixtureEffect.figureEight=>'Figure 8',_=>e.name}),selected:l.effect==e,
+                  onSelected:busy?null:(_)=>modify((x)=>x.copyWith(effect:e)))
+            ]),
+            slider('Effect speed',l.effectSpeed,.25,1.5,(v)=>modify((x)=>x.copyWith(effectSpeed:v)),
+              suffix:'${l.effectSpeed.toStringAsFixed(2)}x'),
+            if(l.kind==LightKind.sharpy)...[
+              slider('Beam glow',l.beamGain,0,4,(v)=>modify((x)=>x.copyWith(beamGain:v)),suffix:'${(l.beamGain*100).round()}%'),
+              slider('Beam width',l.beamWidth,.2,2,(v)=>modify((x)=>x.copyWith(beamWidth:v))),
+              slider('Soft edge',l.beamSoftness,0,1,(v)=>modify((x)=>x.copyWith(beamSoftness:v)),suffix:'${(l.beamSoftness*100).round()}%'),
+              slider('Sweep range',l.motionRange,0,90,(v)=>modify((x)=>x.copyWith(motionRange:v)),suffix:'${l.motionRange.round()}°')
+            ],
             slider('Angle',l.angle,-180,180,(v)=>modify((x)=>x.copyWith(angle:v)),suffix:'${l.angle.round()}°'),
             slider('Size',l.size,.15,1,(v)=>modify((x)=>x.copyWith(size:v)),suffix:'${(l.size*100).round()}%'),
             slider('Intensity',l.intensity,0,1,(v)=>modify((x)=>x.copyWith(intensity:v)),suffix:'${(l.intensity*100).round()}%'),

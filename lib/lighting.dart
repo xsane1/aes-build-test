@@ -5,6 +5,7 @@ import 'fixture_assets.dart';
 
 enum LightKind { par, sharpy, ledBar, retroWheel, blinder }
 enum ShowPattern { steady, pulse, chase, sweep }
+enum FixtureEffect { followShow, steady, breathe, beat, chase, alternate, colorCycle, sweep, figureEight, prism, gobo }
 
 class StageLight {
   final LightKind kind;
@@ -14,18 +15,25 @@ class StageLight {
   final int eyes, wings;
   final double rotationSpeed;
   final bool gobo;
+  final FixtureEffect effect;
+  final double beamGain, beamWidth, beamSoftness, effectSpeed, motionRange;
   const StageLight({required this.kind, required this.x, required this.y,
     this.angle=0, this.size=0.55, this.intensity=0.8,
     this.color=const Color(0xff66aaff), this.enabled=true, this.showBody=true, this.eyes=4,this.wings=3,
-    this.rotationSpeed=0.5,this.gobo=false});
+    this.rotationSpeed=0.5,this.gobo=false,this.effect=FixtureEffect.followShow,
+    this.beamGain=1.6,this.beamWidth=.8,this.beamSoftness=.55,this.effectSpeed=1,this.motionRange=35});
   StageLight copyWith({double? x,double? y,double? angle,double? size,
-    double? intensity,Color? color,bool? enabled,bool? showBody,int? eyes,int? wings,double? rotationSpeed,bool? gobo}) => StageLight(
+    double? intensity,Color? color,bool? enabled,bool? showBody,int? eyes,int? wings,double? rotationSpeed,bool? gobo,FixtureEffect? effect,double? beamGain,double? beamWidth,
+    double? beamSoftness,double? effectSpeed,double? motionRange}) => StageLight(
       kind:kind,x:x??this.x,y:y??this.y,angle:angle??this.angle,
       size:size??this.size,intensity:intensity??this.intensity,
       color:color??this.color,enabled:enabled??this.enabled,showBody:showBody??this.showBody,
-      eyes:eyes??this.eyes,wings:wings??this.wings,rotationSpeed:rotationSpeed??this.rotationSpeed,gobo:gobo??this.gobo);
+      eyes:eyes??this.eyes,wings:wings??this.wings,rotationSpeed:rotationSpeed??this.rotationSpeed,gobo:gobo??this.gobo,effect:effect??this.effect,beamGain:beamGain??this.beamGain,
+      beamWidth:beamWidth??this.beamWidth,beamSoftness:beamSoftness??this.beamSoftness,
+      effectSpeed:effectSpeed??this.effectSpeed,motionRange:motionRange??this.motionRange);
   Map<String,dynamic> toJson()=>{'kind':kind.name,'x':x,'y':y,'angle':angle,
-    'size':size,'intensity':intensity,'color':color.toARGB32(),'enabled':enabled,'showBody':showBody,'eyes':eyes,'wings':wings,'rotationSpeed':rotationSpeed,'gobo':gobo};
+    'size':size,'intensity':intensity,'color':color.toARGB32(),'enabled':enabled,'showBody':showBody,'eyes':eyes,'wings':wings,'rotationSpeed':rotationSpeed,'gobo':gobo,'effect':effect.name,'beamGain':beamGain,'beamWidth':beamWidth,
+    'beamSoftness':beamSoftness,'effectSpeed':effectSpeed,'motionRange':motionRange};
   factory StageLight.fromJson(Map<String,dynamic> j) => StageLight(
     kind:LightKind.values.byName(j['kind'] as String),
     x:(j['x'] as num).toDouble().clamp(0,1).toDouble(),
@@ -38,7 +46,13 @@ class StageLight {
     eyes:[2,4,8].contains(j['eyes'])?j['eyes'] as int:4,
     wings:j['wings']==4?4:3,
     rotationSpeed:((j['rotationSpeed'] as num?)?.toDouble()??.5).clamp(-2.0,2.0).toDouble(),
-    gobo:j['gobo'] as bool? ?? false);
+    gobo:j['gobo'] as bool? ?? false,
+    effect:FixtureEffect.values.firstWhere((e)=>e.name==j['effect'],orElse:()=>FixtureEffect.followShow),
+    beamGain:((j['beamGain'] as num?)?.toDouble()??1.6).clamp(0,4).toDouble(),
+    beamWidth:((j['beamWidth'] as num?)?.toDouble()??.8).clamp(.2,2).toDouble(),
+    beamSoftness:((j['beamSoftness'] as num?)?.toDouble()??.55).clamp(0,1).toDouble(),
+    effectSpeed:((j['effectSpeed'] as num?)?.toDouble()??1).clamp(.25,1.5).toDouble(),
+    motionRange:((j['motionRange'] as num?)?.toDouble()??35).clamp(0,90).toDouble());
 }
 
 class LightingPainter extends CustomPainter {
@@ -68,6 +82,17 @@ class LightingPainter extends CustomPainter {
         return .55+.45*(.5+.5*math.sin(beat*math.pi*.5+index*.9));
     }
   }
+  double fixtureLevel(StageLight l,int index,double beat){
+    final t=beat*l.effectSpeed;
+    switch(l.effect){
+      case FixtureEffect.followShow:return envelope(index,beat);
+      case FixtureEffect.breathe:return .30+.70*(.5+.5*math.sin(t*math.pi*.45));
+      case FixtureEffect.beat:return .20+.80*math.exp(-(t%1)*4);
+      case FixtureEffect.chase:return l.kind==LightKind.blinder?1:(t.floor()%math.max(1,lights.length)==index?1:.18);
+      case FixtureEffect.alternate:return l.kind==LightKind.blinder?1:(.25+.75*(.5+.5*math.cos(t*math.pi+index*math.pi)));
+      default:return 1;
+    }
+  }
   @override void paint(Canvas canvas,Size size){
     final rect=Offset.zero&size;
     canvas.save();canvas.clipRect(rect);
@@ -83,24 +108,54 @@ class LightingPainter extends CustomPainter {
     }
     final beat=clock.value*tempo/60;
     for(var i=0;i<lights.length;i++){
-      final light=lights[i];
+      final original=lights[i];
+      final t=beat*original.effectSpeed;
+      final light=original.effect==FixtureEffect.colorCycle
+        ?original.copyWith(color:HSVColor.fromAHSV(1,(clock.value*45*original.effectSpeed+i*23)%360,.92,1).toColor()):original;
       final origin=Offset(light.x*size.width,light.y*size.height);
-      final power=light.enabled?(light.intensity*master*envelope(i,beat)).clamp(0.0,1.0).toDouble():0.0;
-      final sweep=(pattern==ShowPattern.sweep&&light.kind==LightKind.sharpy)
-        ? 27*math.sin(beat*math.pi*.25+i*.8):0.0;
-      final rotation=light.kind==LightKind.retroWheel&&light.enabled?clock.value*light.rotationSpeed*math.pi*2:0.0;
-      final angle=(light.angle+sweep)*math.pi/180+rotation;
+      final power=light.enabled?(light.intensity*master*fixtureLevel(light,i,beat)).clamp(0.0,1.0).toDouble():0.0;
+      final sweeping=light.effect==FixtureEffect.sweep||light.effect==FixtureEffect.figureEight||
+        (light.effect==FixtureEffect.followShow&&pattern==ShowPattern.sweep);
+      final sweep=light.kind==LightKind.sharpy&&sweeping&&light.enabled
+        ?light.motionRange*math.sin(t*math.pi*.25+i*.8):0.0;
+      final angle=light.angle*math.pi/180;
       canvas.save();canvas.translate(origin.dx,origin.dy);canvas.rotate(angle);
-      if(light.showBody)drawBody(canvas,size,light,sweep*math.pi/180);
-      if(power>.002){
-        switch(light.kind){
-          case LightKind.sharpy: beam(canvas,size,light,power);
-            if(light.gobo)goboPattern(canvas,size,light,power);
-            break;
-          case LightKind.par: par(canvas,size,light,power);break;
-          case LightKind.ledBar: ledBar(canvas,size,light,power,beat,i);break;
-          case LightKind.retroWheel: retroWheel(canvas,size,light,power);break;
-          case LightKind.blinder: blinder(canvas,size,light,power);break;
+      if(light.kind==LightKind.retroWheel){
+        final u=size.width*light.size;
+        final dst=Rect.fromCenter(center:Offset.zero,width:u*.29,height:u*.29);
+        final key='wheel${light.wings}';
+        canvas.save();
+        canvas.rotate(light.enabled?clock.value*light.rotationSpeed*math.pi*2:0);
+        if(light.showBody)sprite(canvas,key,dst);
+        if(power>.002)retroWheel(canvas,size,light,power);
+        canvas.restore();
+        if(light.showBody)sprite(canvas,'${key}_center',dst);
+        if(power>.002){
+          sprite(canvas,'${key}_center_rgb',dst,color:light.color,power:power*.92);
+          bloom(canvas,Offset.zero,u*.06,light.color,power*.35);
+        }
+      }else if(light.kind==LightKind.sharpy){
+        // The head swings around its lower mechanical pivot, not around the light lens.
+        final u=size.width*light.size;
+        final pivot=Offset(0,u*.045);
+        if(light.showBody)sprite(canvas,'sharpy_base',Rect.fromCenter(center:Offset(0,u*.055),width:u*.26,height:u*.26));
+        canvas.translate(pivot.dx,pivot.dy);
+        canvas.rotate(sweep*math.pi/180);
+        canvas.translate(-pivot.dx,-pivot.dy);
+        if(light.showBody)sprite(canvas,'sharpy_head',Rect.fromCenter(center:Offset.zero,width:u*.128,height:u*.176));
+        if(power>.002){
+          beam(canvas,size,light,power);
+          if(light.gobo||light.effect==FixtureEffect.gobo)goboPattern(canvas,size,light,power);
+        }
+      }else{
+        if(light.showBody)drawBody(canvas,size,light,0);
+        if(power>.002){
+          switch(light.kind){
+            case LightKind.par:par(canvas,size,light,power);break;
+            case LightKind.ledBar:ledBar(canvas,size,light,power,beat,i);break;
+            case LightKind.blinder:blinder(canvas,size,light,power);break;
+            case LightKind.sharpy:case LightKind.retroWheel:break;
+          }
         }
       }
       canvas.restore();
@@ -127,26 +182,36 @@ class LightingPainter extends CustomPainter {
         tint(color,amount),tint(color,amount*.32),tint(color,0)
       ],[0,.23,1]));
   }
-  void beam(Canvas c,Size screen,StageLight l,double power){
-    final length=screen.height*(.75+l.size*.65);
-    final aperture=screen.width*(.006+.012*l.size);
-    final spread=screen.width*(.025+.055*l.size);
-    // Wide, low-intensity envelope plus a narrower bright optical core.
-    for(var k=0;k<5;k++){
-      final f=1-k*.17;
-      final a=aperture*f,b=spread*f;
-      final path=Path()..moveTo(-a,0)..lineTo(-b,-length)
-        ..lineTo(b,-length)..lineTo(a,0)..close();
-      c.drawPath(path,Paint()..blendMode=BlendMode.plus
-        ..shader=ui.Gradient.linear(Offset.zero,Offset(0,-length),[
-          tint(l.color,power*haze*(.12+k*.025)),
-          tint(l.color,power*haze*(.08+k*.018)),
-          tint(l.color,0)
-        ],[0,.38,1]));
+  void beam(Canvas c,Size s,StageLight l,double power){
+    final u=s.width*l.size;
+    final length=s.height*1.6;
+    final aperture=u*.041;
+    final gain=power*l.beamGain;
+    final spread=s.width*.026*l.beamWidth;
+    final count=l.effect==FixtureEffect.prism?5:1;
+    final phase=clock.value*l.effectSpeed*.8;
+    for(var j=0;j<count;j++){
+      c.save();
+      if(count>1)c.rotate((j-2)*.055+math.sin(phase+j)*.025);
+      if(l.effect==FixtureEffect.figureEight)c.scale(.75+.25*math.cos(phase*2),1);
+      for(var k=0;k<7;k++){
+        final f=1-k*.125;
+        final a=aperture*f,b=(aperture+spread)*f;
+        final path=Path()..moveTo(-a,0)..lineTo(-b,-length)..lineTo(b,-length)..lineTo(a,0)..close();
+        final strength=gain*haze*(.025+.027*k)/(count>1?2.1:1);
+        final paint=Paint()..blendMode=BlendMode.plus
+          ..shader=ui.Gradient.linear(Offset.zero,Offset(0,-length),[
+            tint(l.color,strength),tint(l.color,strength*.85),
+            tint(l.color,strength*.4),tint(l.color,0)],[0,.27,.65,1]);
+        if(l.beamSoftness>.02&&k<4)paint.maskFilter=MaskFilter.blur(BlurStyle.normal,math.max(.4,aperture*l.beamSoftness*(1-k*.16)));
+        c.drawPath(path,paint);
+      }
+      c.restore();
     }
-    bloom(c,Offset.zero,screen.width*.08*l.size,l.color,power*.43);
-    c.drawOval(Rect.fromCenter(center:Offset.zero,width:aperture*2.4,height:aperture*1.4),
-      Paint()..blendMode=BlendMode.plus..color=tint(Colors.white,power*.84));
+    bloom(c,Offset.zero,aperture*3.2,l.color,gain*.36);
+    c.drawCircle(Offset.zero,aperture,Paint()..blendMode=BlendMode.plus
+      ..shader=ui.Gradient.radial(Offset.zero,aperture,[
+        tint(Colors.white,power*.92),tint(l.color,power*.95),tint(l.color,power*.2)],[0,.52,1]));
   }
   void par(Canvas c,Size screen,StageLight l,double power){
     final radius=screen.width*(.12+.35*l.size);
@@ -228,12 +293,17 @@ class LightingPainter extends CustomPainter {
     final cells=blinderCells(s,l);
     // Broad soft wash and smoothly modulated eyes. No rapid strobe mode.
     bloom(c,Offset.zero,s.width*(.20+.30*l.size),l.color,power*.13);
-    for(final p in cells){
-      bloom(c,p,unit*1.3,l.color,power*.48);
+    final t=clock.value*tempo/60*l.effectSpeed;
+    for(var j=0;j<cells.length;j++){
+      final p=cells[j];
+      final mod=l.effect==FixtureEffect.chase?(.15+.85*math.exp(-((t-j)%cells.length)*2)):
+        l.effect==FixtureEffect.alternate?(.25+.75*(.5+.5*math.cos(t*math.pi+j%2*math.pi))):1.0;
+      final level=power*mod;
+      bloom(c,p,unit*1.3,l.color,level*.48);
       c.drawCircle(p,unit*.36,Paint()..blendMode=BlendMode.plus
         ..shader=ui.Gradient.radial(p,unit*.36,[
-          tint(const Color(0xfffff4dc),power*.95),tint(l.color,power*.85),
-          tint(l.color,power*.12)],[0,.67,1]));
+          tint(const Color(0xfffff4dc),level*.95),tint(l.color,level*.85),
+          tint(l.color,level*.12)],[0,.67,1]));
     }
   }
   void retroWheel(Canvas c,Size s,StageLight l,double power){
@@ -248,7 +318,6 @@ class LightingPainter extends CustomPainter {
     }
     sprite(c,'${key}_rgb',dst,color:l.color,power:power*.92);
     sprite(c,'${key}_cob',dst,color:const Color(0xffffc16b),power:power*.98);
-    bloom(c,Offset.zero,r*.42,l.color,power*.35);
   }
   void goboPattern(Canvas c,Size s,StageLight l,double power){
     // Stylized rotating aerial pattern, not a physical optical simulation.
