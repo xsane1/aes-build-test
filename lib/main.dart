@@ -146,7 +146,8 @@ class _EditorState extends State<Editor> with SingleTickerProviderStateMixin,Wid
     if(lights.length>=48){message('Maximum 48 lights in this prototype');return;}
     final i=lights.length;
     setState((){
-      lights=[...lights,StageLight(kind:kind,x:.3+(i%5)*.1,y:.35+(i~/5%5)*.1)];
+      lights=[...lights,StageLight(kind:kind,x:.3+(i%5)*.1,y:.35+(i~/5%5)*.1,
+        color:kind==LightKind.blinder?const Color(0xffffd29a):const Color(0xff66aaff))];
       selected=lights.length-1;editing=true;
     });
   }
@@ -170,7 +171,7 @@ class _EditorState extends State<Editor> with SingleTickerProviderStateMixin,Wid
   }
   void move(Offset p,Size s)=>modify((l)=>l.copyWith(
     x:(p.dx/s.width).clamp(0,1).toDouble(),y:(p.dy/s.height).clamp(0,1).toDouble()));
-  String label(LightKind k)=>switch(k){LightKind.par=>'PAR',LightKind.sharpy=>'Sharpy',LightKind.ledBar=>'LED bar'};
+  String label(LightKind k)=>switch(k){LightKind.par=>'PAR',LightKind.sharpy=>'Sharpy',LightKind.ledBar=>'LED bar',LightKind.retroWheel=>'Retro Wheel',LightKind.blinder=>'Blinder'};
   Widget slider(String name,double value,double min,double max,ValueChanged<double> change,{String? suffix}){
     return Row(children:[
       SizedBox(width:90,child:Text(name,style:const TextStyle(fontSize:12))),
@@ -219,7 +220,8 @@ class _EditorState extends State<Editor> with SingleTickerProviderStateMixin,Wid
           Wrap(spacing:8,runSpacing:4,children:[
             for(final kind in LightKind.values)OutlinedButton.icon(
               onPressed:busy?null:()=>add(kind),
-              icon:Icon(kind==LightKind.sharpy?Icons.highlight:kind==LightKind.par?Icons.light_mode:Icons.linear_scale),
+              icon:Icon(switch(kind){LightKind.sharpy=>Icons.highlight,LightKind.par=>Icons.light_mode,
+                LightKind.ledBar=>Icons.linear_scale,LightKind.retroWheel=>Icons.rotate_right,LightKind.blinder=>Icons.flare}),
               label:Text(label(kind)))
           ]),
           if(lights.isNotEmpty)...[
@@ -242,6 +244,18 @@ class _EditorState extends State<Editor> with SingleTickerProviderStateMixin,Wid
                   child:Container(width:32,height:32,decoration:BoxDecoration(shape:BoxShape.circle,color:c,
                     border:Border.all(color:l.color==c?Colors.white:Colors.transparent,width:3))))
             ]),
+            SwitchListTile(contentPadding:EdgeInsets.zero,dense:true,title:const Text('Full fixture body'),
+              subtitle:const Text('Off = lighting effect only'),
+              value:l.showBody,onChanged:busy?null:(v)=>modify((x)=>x.copyWith(showBody:v))),
+            if(l.kind==LightKind.blinder)
+              Wrap(spacing:8,children:[for(final n in [2,4,8])ChoiceChip(label:Text('$n eye'),
+                selected:l.eyes==n,onSelected:busy?null:(_)=>modify((x)=>x.copyWith(eyes:n)))]),
+            if(l.kind==LightKind.sharpy)
+              SwitchListTile(contentPadding:EdgeInsets.zero,dense:true,title:const Text('Rotating gobo effect'),
+                value:l.gobo,onChanged:busy?null:(v)=>modify((x)=>x.copyWith(gobo:v))),
+            if(l.kind==LightKind.retroWheel||(l.kind==LightKind.sharpy&&l.gobo))
+              slider('Rotation',l.rotationSpeed,-2,2,(v)=>modify((x)=>x.copyWith(rotationSpeed:v)),
+                suffix:l.rotationSpeed==0?'Stop':l.rotationSpeed>0?'CW':'CCW'),
             slider('Angle',l.angle,-180,180,(v)=>modify((x)=>x.copyWith(angle:v)),suffix:'${l.angle.round()}°'),
             slider('Size',l.size,.15,1,(v)=>modify((x)=>x.copyWith(size:v)),suffix:'${(l.size*100).round()}%'),
             slider('Intensity',l.intensity,0,1,(v)=>modify((x)=>x.copyWith(intensity:v)),suffix:'${(l.intensity*100).round()}%'),
