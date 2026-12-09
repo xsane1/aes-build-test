@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'fixture_assets.dart';
+import 'par_layout.dart';
 
 enum LightKind { par, sharpy, ledBar, retroWheel, blinder }
 enum ShowPattern { steady, pulse, chase, sweep }
@@ -294,22 +295,17 @@ class LightingPainter extends CustomPainter {
       c.restore();
     }
     bloom(c,Offset.zero,faceRadius*2.2,color,power*.23);
-    for(var ring=0;ring<4;ring++){
-      final count=[6,12,16,20][ring];
-      final rr=[24,47,70,93][ring].toDouble();
-      for(var j=0;j<count;j++){
-        final a=j*math.pi*2/count+ring*.15;
-        final pos=Offset(math.cos(a)*rr,math.sin(a)*rr);
-        if(l.parTriangle&&!parTriangleContains(pos,l.parPatternAngle))continue;
-        final p=pos*unit;
-        final radius=10.0*unit;
-        final level=power*(1-ring*.045);
-        bloom(c,p,radius*2.8,color,level*.46);
-        c.drawCircle(p,radius*.85,Paint()..blendMode=BlendMode.plus
-          ..shader=ui.Gradient.radial(p,radius*.85,[
-            tint(Color.lerp(color,Colors.white,.48)!,level),
-            tint(color,level*.99),tint(color,level*.14)],[0,.65,1]));
-      }
+    // Use exactly the same lens coordinates as the transparent PAR body.
+    for(final pos in parLensCenters){
+      if(l.parTriangle&&!parTriangleContains(pos,l.parPatternAngle))continue;
+      final p=pos*unit;
+      final radius=10.0*unit;
+      final level=power*(1-.12*(pos.distance/110).clamp(0.0,1.0).toDouble());
+      bloom(c,p,radius*2.8,color,level*.46);
+      c.drawCircle(p,radius*.85,Paint()..blendMode=BlendMode.plus
+        ..shader=ui.Gradient.radial(p,radius*.85,[
+          tint(Color.lerp(color,Colors.white,.48)!,level),
+          tint(color,level*.99),tint(color,level*.14)],[0,.65,1]));
     }
   }
   void ledBar(Canvas c,Size screen,StageLight l,double power,double beat,int index){
