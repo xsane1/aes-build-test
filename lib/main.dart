@@ -289,7 +289,7 @@ class _EditorState extends State<Editor> with SingleTickerProviderStateMixin,Wid
                   onSelected:busy?null:(_)=>modify((x)=>x.copyWith(parTriangle:true)))
               ]),
               if(l.parTriangle&&(l.effect==FixtureEffect.triangleRgb||l.effect==FixtureEffect.rgbJump))
-                const Padding(padding:EdgeInsets.symmetric(vertical:6),child:Text('Green → Blue → Red. Three equal-size triangle groups, each rotated by 40°. Only one group lights at a time.',style:TextStyle(fontSize:12,color:Colors.white70))),
+                const Padding(padding:EdgeInsets.symmetric(vertical:6),child:Text('Green ON → OFF → Blue ON → OFF → Red ON → OFF. Three fixed, equal-size LED groups at different angles. No spinning or color mixing.',style:TextStyle(fontSize:12,color:Colors.white70))),
               if(l.parTriangle)
                 slider('LED angle',l.parPatternAngle,-180,180,(v)=>modify((x)=>x.copyWith(parPatternAngle:v)),
                   suffix:'${l.parPatternAngle.round()}°'),

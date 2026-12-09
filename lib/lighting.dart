@@ -149,7 +149,13 @@ class LightingPainter extends CustomPainter {
           ?original.copyWith(color:Color.lerp(rgb[step%rgb.length],rgb[(step+1)%rgb.length],blend)!)
           :original;
       final origin=Offset(light.x*size.width,light.y*size.height);
-      final power=light.enabled?(light.intensity*master*fixtureLevel(light,i,beat)).clamp(0.0,1.0).toDouble():0.0;
+      // Hold each fixed triangle, then fully extinguish every emitted layer
+      // before switching to the next fixed LED group. No rotation interpolation
+      // or color crossfade in this program. Keep the gap visible at 30 FPS.
+      final triangleBlackout=triangleProgram&&
+        phase%1>=1.0-.15*original.effectSpeed;
+      final power=light.enabled&&!triangleBlackout
+        ?(light.intensity*master*fixtureLevel(light,i,beat)).clamp(0.0,1.0).toDouble():0.0;
       final sweeping=light.effect==FixtureEffect.sweep||light.effect==FixtureEffect.figureEight||
         (light.effect==FixtureEffect.followShow&&pattern==ShowPattern.sweep);
       final sweep=light.kind==LightKind.sharpy&&sweeping&&light.enabled
