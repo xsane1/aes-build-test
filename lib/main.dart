@@ -152,7 +152,7 @@ class _EditorState extends State<Editor> with SingleTickerProviderStateMixin,Wid
     final i=lights.length;
     setState((){
       lights=[...lights,StageLight(kind:kind,x:.3+(i%5)*.1,y:.35+(i~/5%5)*.1,
-        color:kind==LightKind.blinder?const Color(0xffffd29a):kind==LightKind.sharpy?const Color(0xfff5f5ff):const Color(0xff66aaff))];
+        color:kind==LightKind.blinder?const Color(0xffffd29a):kind==LightKind.sharpy?const Color(0xfff5f5ff):kind==LightKind.laserBar?const Color(0xffff1010):const Color(0xff66aaff))];
       selected=lights.length-1;editing=true;
     });
   }
@@ -269,19 +269,30 @@ class _EditorState extends State<Editor> with SingleTickerProviderStateMixin,Wid
             Wrap(spacing:6,runSpacing:4,children:[
               for(final e in FixtureEffect.values.where((e)=>
                 (e!=FixtureEffect.triangleRgb||l.kind==LightKind.par)&&
+                (![FixtureEffect.colorWipe,FixtureEffect.scanner].contains(e)||isPixelFixture(l.kind))&&
+                (e!=FixtureEffect.matrixLetters||l.kind==LightKind.matrix)&&
+                (e!=FixtureEffect.warmHit||l.kind==LightKind.blinder)&&
+                (e!=FixtureEffect.retroChase||l.kind==LightKind.retroWheel)&&
+                (e!=FixtureEffect.splitColor||l.kind==LightKind.sharpy)&&
                 (![FixtureEffect.pixelRainbow,FixtureEffect.pixelBounce,FixtureEffect.pixelCenter,FixtureEffect.pixelWave].contains(e)||isPixelFixture(l.kind))&&
                 (![FixtureEffect.matrixDiamond,FixtureEffect.matrixCross].contains(e)||l.kind==LightKind.matrix)&&
                 (e!=FixtureEffect.beamFan||l.kind==LightKind.laserBar||l.kind==LightKind.curtainBar)&&
                 (l.kind==LightKind.sharpy||
                 ![FixtureEffect.sweep,FixtureEffect.figureEight,FixtureEffect.prism,FixtureEffect.gobo].contains(e))))
                 ChoiceChip(label:Text(switch(e){FixtureEffect.followShow=>'Auto show',FixtureEffect.colorCycle=>'Color cycle',
-                  FixtureEffect.figureEight=>'Figure 8',FixtureEffect.rgbJump=>'Fast RGB',FixtureEffect.triangleRgb=>'Triangle RGB',FixtureEffect.pixelRainbow=>'Rainbow',FixtureEffect.pixelBounce=>'Bounce',FixtureEffect.pixelCenter=>'Center out',FixtureEffect.pixelWave=>'Wave',FixtureEffect.matrixDiamond=>'Diamond',FixtureEffect.matrixCross=>'Cross',FixtureEffect.beamFan=>'Beam fan',_=>e.name}),selected:l.effect==e,
+                  FixtureEffect.figureEight=>'Figure 8',FixtureEffect.rgbJump=>'Fast RGB',FixtureEffect.triangleRgb=>'Triangle RGB',FixtureEffect.pixelRainbow=>'Rainbow',FixtureEffect.pixelBounce=>'Bounce',FixtureEffect.pixelCenter=>'Center out',FixtureEffect.pixelWave=>'Wave',FixtureEffect.matrixDiamond=>'Diamond',FixtureEffect.matrixCross=>'Cross',FixtureEffect.beamFan=>'Beam fan',FixtureEffect.colorWipe=>'Colour wipe',FixtureEffect.scanner=>'Scanner',FixtureEffect.matrixLetters=>'Letters',FixtureEffect.warmHit=>'Warm hit',FixtureEffect.retroChase=>'COB chase',FixtureEffect.splitColor=>'Split colour',_=>e.name}),selected:l.effect==e,
                   onSelected:busy?null:(_)=>modify((x)=>x.copyWith(effect:e,
                     parTriangle:e==FixtureEffect.triangleRgb?true:null)))
             ]),
             slider('Effect speed',l.effectSpeed,.25,1.5,(v)=>modify((x)=>x.copyWith(effectSpeed:v)),
               suffix:'${l.effectSpeed.toStringAsFixed(2)}x'),
+            if(l.kind==LightKind.retroWheel)...[
+              slider('Amber COB',l.retroCob,0,1,(v)=>modify((x)=>x.copyWith(retroCob:v)),suffix:'${(l.retroCob*100).round()}%'),
+              slider('Wing RGB',l.retroRgb,0,1,(v)=>modify((x)=>x.copyWith(retroRgb:v)),suffix:'${(l.retroRgb*100).round()}%'),
+              slider('Center light',l.retroCenter,0,1,(v)=>modify((x)=>x.copyWith(retroCenter:v)),suffix:'${(l.retroCenter*100).round()}%')
+            ],
             if(l.kind==LightKind.par)...[
+              if(!l.parTriangle)SwitchListTile(contentPadding:EdgeInsets.zero,dense:true,title:const Text('Separate RGB LEDs'),subtitle:const Text('18 red, 18 green, 18 blue fixed emitters'),value:l.fixedRgb,onChanged:busy?null:(v)=>modify((x)=>x.copyWith(fixedRgb:v))),
               const SizedBox(height:8),
               Text('PAR LED pattern',style:Theme.of(context).textTheme.titleSmall),
               Wrap(spacing:8,children:[
