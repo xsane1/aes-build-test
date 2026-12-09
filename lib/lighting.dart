@@ -4,10 +4,13 @@ import 'package:flutter/material.dart';
 import 'fixture_assets.dart';
 import 'par_layout.dart';
 
-enum LightKind { par, sharpy, ledBar, retroWheel, blinder }
+enum LightKind { par, sharpy, ledBar, retroWheel, blinder, miBar, miLens, pixelTube, matrix, curtainBar, laserBar }
 enum ShowPattern { steady, pulse, chase, sweep }
-enum FixtureEffect { followShow, steady, breathe, beat, chase, alternate, colorCycle, sweep, figureEight, prism, gobo, rgbJump, triangleRgb }
+enum FixtureEffect { followShow, steady, breathe, beat, chase, alternate, colorCycle, sweep, figureEight, prism, gobo, rgbJump, triangleRgb, pixelRainbow, pixelBounce, pixelCenter, pixelWave, matrixDiamond, matrixCross, beamFan }
 
+bool isPixelFixture(LightKind kind)=>const [
+  LightKind.miBar,LightKind.miLens,LightKind.pixelTube,LightKind.matrix,
+  LightKind.curtainBar,LightKind.laserBar].contains(kind);
 class StageLight {
   final LightKind kind;
   final double x, y, angle, size, intensity;
@@ -105,8 +108,8 @@ class LightingPainter extends CustomPainter {
       case FixtureEffect.followShow:return envelope(index,beat);
       case FixtureEffect.breathe:return .30+.70*(.5+.5*math.sin(t*math.pi*.45));
       case FixtureEffect.beat:return .20+.80*math.exp(-(t%1)*4);
-      case FixtureEffect.chase:return l.kind==LightKind.blinder?1:(t.floor()%math.max(1,lights.length)==index?1:.18);
-      case FixtureEffect.alternate:return l.kind==LightKind.blinder?1:(.25+.75*(.5+.5*math.cos(t*math.pi+index*math.pi)));
+      case FixtureEffect.chase:return l.kind==LightKind.blinder||isPixelFixture(l.kind)?1:(t.floor()%math.max(1,lights.length)==index?1:.18);
+      case FixtureEffect.alternate:return l.kind==LightKind.blinder||isPixelFixture(l.kind)?1:(.25+.75*(.5+.5*math.cos(t*math.pi+index*math.pi)));
       default:return 1;
     }
   }
@@ -197,6 +200,9 @@ class LightingPainter extends CustomPainter {
             case LightKind.par:par(canvas,size,light,power);break;
             case LightKind.ledBar:ledBar(canvas,size,light,power,beat,i);break;
             case LightKind.blinder:blinder(canvas,size,light,power);break;
+            case LightKind.miBar:case LightKind.miLens:case LightKind.pixelTube:
+            case LightKind.matrix:case LightKind.curtainBar:case LightKind.laserBar:
+              pixelFixture(canvas,size,light,power,beat,i);break;
             case LightKind.sharpy:case LightKind.retroWheel:break;
           }
         }
@@ -359,6 +365,9 @@ class LightingPainter extends CustomPainter {
         final cols=l.eyes==8?4:2,rows=l.eyes==2?1:2;
         sprite(c,'blinder${l.eyes}',Rect.fromCenter(center:Offset.zero,width:unit*(cols+.24),height:unit*(rows+.24)));
         break;
+      case LightKind.miBar:case LightKind.miLens:case LightKind.pixelTube:
+      case LightKind.matrix:case LightKind.curtainBar:case LightKind.laserBar:
+        sprite(c,l.kind.name,pixelBounds(s,l));break;
       case LightKind.retroWheel:
         // The fixed mounting hub is below the complete rotating wing assembly.
         sprite(c,'wheel${l.wings}',Rect.fromCenter(center:Offset.zero,width:u*.29,height:u*.29));
@@ -395,6 +404,97 @@ class LightingPainter extends CustomPainter {
     }
     sprite(c,'${key}_rgb',dst,color:l.color,power:power*.92);
     sprite(c,'${key}_cob',dst,color:const Color(0xffffc16b),power:power*.98);
+  }
+  Rect pixelBounds(Size s,StageLight l){
+    final w=s.width*l.size*(l.kind==LightKind.matrix?.34:.63);
+    final ratio=switch(l.kind){
+      LightKind.miBar=>40/640,LightKind.miLens=>42/720,
+      LightKind.pixelTube=>38/640,LightKind.matrix=>1.0,
+      LightKind.curtainBar=>80/640,LightKind.laserBar=>88/640,_=>.1};
+    return Rect.fromCenter(center:Offset.zero,width:w,height:w*ratio);
+  }
+  void pixelFixture(Canvas c,Size s,StageLight l,double power,double beat,int index){
+    final b=pixelBounds(s,l);
+    final cols=switch(l.kind){LightKind.miBar=>16,LightKind.miLens=>36,
+      LightKind.pixelTube=>24,LightKind.matrix=>5,LightKind.curtainBar=>18,
+      LightKind.laserBar=>8,_=>12};
+    final rows=l.kind==LightKind.matrix?5:1;
+    final frosted=l.kind==LightKind.miBar||l.kind==LightKind.pixelTube;
+    final beam=l.kind==LightKind.curtainBar||l.kind==LightKind.laserBar;
+    final laser=l.kind==LightKind.laserBar;
+    final t=clock.value*l.effectSpeed;
+    final phase=beat*l.effectSpeed;
+    final e=l.effect;
+    final step=b.width*.92/cols;
+    final rowStep=b.height*.84/rows;
+    for(var y=0;y<rows;y++)for(var x=0;x<cols;x++){
+      final pos=Offset(((x+.5)/cols-.5)*b.width*.92,
+        rows>1?((y+.5)/rows-.5)*b.height*.84:beam?-b.height*.19:0);
+      final n=x+y*cols;
+      double level=1;
+      var color=l.color;
+      switch(e){
+        case FixtureEffect.pixelRainbow:
+          color=HSVColor.fromAHSV(1,(x*360/cols+y*40-t*100)%360,.92,1).toColor();break;
+        case FixtureEffect.chase:
+          level=.10+.90*math.exp(-((phase*2-n)%(cols*rows))*1.2);break;
+        case FixtureEffect.alternate:
+          level=.18+.82*(.5+.5*math.cos(phase*math.pi+n%2*math.pi));break;
+        case FixtureEffect.pixelBounce:
+          final range=cols-1;
+          final head=(1-(2*((t*.7)%1)-1).abs())*range;
+          level=.08+.92*math.exp(-(x-head).abs()*1.1);break;
+        case FixtureEffect.pixelCenter:
+          final dist=(x-(cols-1)/2).abs()+(y-(rows-1)/2).abs();
+          final wave=(t*.65%1)*(cols+rows)/2;
+          level=.10+.90*math.exp(-(dist-wave).abs()*1.3);break;
+        case FixtureEffect.pixelWave:
+          level=.2+.8*(.5+.5*math.sin(x*.65+y*.7-t*4));break;
+        case FixtureEffect.matrixDiamond:
+          level=(x-2).abs()+(y-2).abs()==(t.floor()%3)?1:.12;break;
+        case FixtureEffect.matrixCross:
+          level=x==2||y==2?1:.12;break;
+        case FixtureEffect.followShow:
+          if(pattern==ShowPattern.chase)level=.15+.85*math.exp(-((phase*2-n)%(cols*rows))*1.1);
+          break;
+        default:break;
+      }
+      final k=power*level;
+      if(beam&&k>.015){
+        final len=s.height*.95;
+        final aperture=math.min(step*.25,b.height*.17);
+        final spread=laser?s.width*.0025:s.width*.018*l.beamWidth;
+        final fan=e==FixtureEffect.beamFan?
+          ((x-(cols-1)/2)/math.max(1,cols-1))*.8+math.sin(t*1.5)*.18:0.0;
+        c.save();c.translate(pos.dx,pos.dy);c.rotate(fan);
+        for(var j=0;j<3;j++){
+          final f=1-j*.24;
+          final path=Path()..moveTo(-aperture*f,0)..lineTo(-(aperture+spread)*f,-len)
+            ..lineTo((aperture+spread)*f,-len)..lineTo(aperture*f,0)..close();
+          final strength=k*haze*l.beamGain*(laser?.18:.08)*(1+j*.25);
+          c.drawPath(path,Paint()..blendMode=BlendMode.plus
+            ..shader=ui.Gradient.linear(Offset.zero,Offset(0,-len),[
+              tint(color,strength),tint(color,strength*.7),tint(color,0)],[0,.4,1]));
+        }
+        c.restore();
+      }
+      if(frosted){
+        final h=b.height*.62;
+        final region=Rect.fromCenter(center:pos,width:step*1.04,height:h);
+        c.drawRect(region,Paint()..blendMode=BlendMode.plus
+          ..shader=ui.Gradient.linear(Offset(pos.dx,-h/2),Offset(pos.dx,h/2),[
+            tint(color,k*.53),tint(Color.lerp(color,Colors.white,.25)!,k*.95),
+            tint(color,k*.57)],[0,.46,1]));
+        bloom(c,pos,math.max(step,h)*1.6,color,k*.25);
+      }else{
+        final radius=math.min(step*.32,rows>1?rowStep*.32:b.height*.25);
+        bloom(c,pos,radius*2.8,color,k*.45);
+        c.drawCircle(pos,radius,Paint()..blendMode=BlendMode.plus
+          ..shader=ui.Gradient.radial(pos,radius,[
+            tint(Color.lerp(color,Colors.white,.45)!,k),
+            tint(color,k*.85),tint(color,k*.15)],[0,.65,1]));
+      }
+    }
   }
   void goboPattern(Canvas c,Size s,StageLight l,double power){
     // Stylized rotating aerial pattern, not a physical optical simulation.

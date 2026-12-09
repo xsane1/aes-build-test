@@ -176,7 +176,7 @@ class _EditorState extends State<Editor> with SingleTickerProviderStateMixin,Wid
   }
   void move(Offset p,Size s)=>modify((l)=>l.copyWith(
     x:(p.dx/s.width).clamp(0,1).toDouble(),y:(p.dy/s.height).clamp(0,1).toDouble()));
-  String label(LightKind k)=>switch(k){LightKind.par=>'PAR',LightKind.sharpy=>'Sharpy',LightKind.ledBar=>'LED bar',LightKind.retroWheel=>'Retro Wheel',LightKind.blinder=>'Blinder'};
+  String label(LightKind k)=>switch(k){LightKind.par=>'PAR',LightKind.sharpy=>'Sharpy',LightKind.ledBar=>'LED bar',LightKind.retroWheel=>'Retro Wheel',LightKind.blinder=>'Blinder',LightKind.miBar=>'MI Bar (Frost)',LightKind.miLens=>'MI Bar (36 Lens)',LightKind.pixelTube=>'RGB Pixel Tube',LightKind.matrix=>'25 Eye Matrix',LightKind.curtainBar=>'Curtain Beam Bar',LightKind.laserBar=>'8 Eye Laser Bar'};
   Widget slider(String name,double value,double min,double max,ValueChanged<double> change,{String? suffix}){
     return Row(children:[
       SizedBox(width:90,child:Text(name,style:const TextStyle(fontSize:12))),
@@ -226,7 +226,7 @@ class _EditorState extends State<Editor> with SingleTickerProviderStateMixin,Wid
             for(final kind in LightKind.values)OutlinedButton.icon(
               onPressed:busy?null:()=>add(kind),
               icon:Icon(switch(kind){LightKind.sharpy=>Icons.highlight,LightKind.par=>Icons.light_mode,
-                LightKind.ledBar=>Icons.linear_scale,LightKind.retroWheel=>Icons.rotate_right,LightKind.blinder=>Icons.flare}),
+                LightKind.ledBar=>Icons.linear_scale,LightKind.retroWheel=>Icons.rotate_right,LightKind.blinder=>Icons.flare,LightKind.miBar=>Icons.horizontal_rule,LightKind.miLens=>Icons.linear_scale,LightKind.pixelTube=>Icons.light_mode,LightKind.matrix=>Icons.grid_on,LightKind.curtainBar=>Icons.view_column,LightKind.laserBar=>Icons.highlight}),
               label:Text(label(kind)))
           ]),
           if(lights.isNotEmpty)...[
@@ -269,10 +269,13 @@ class _EditorState extends State<Editor> with SingleTickerProviderStateMixin,Wid
             Wrap(spacing:6,runSpacing:4,children:[
               for(final e in FixtureEffect.values.where((e)=>
                 (e!=FixtureEffect.triangleRgb||l.kind==LightKind.par)&&
+                (![FixtureEffect.pixelRainbow,FixtureEffect.pixelBounce,FixtureEffect.pixelCenter,FixtureEffect.pixelWave].contains(e)||isPixelFixture(l.kind))&&
+                (![FixtureEffect.matrixDiamond,FixtureEffect.matrixCross].contains(e)||l.kind==LightKind.matrix)&&
+                (e!=FixtureEffect.beamFan||l.kind==LightKind.laserBar||l.kind==LightKind.curtainBar)&&
                 (l.kind==LightKind.sharpy||
                 ![FixtureEffect.sweep,FixtureEffect.figureEight,FixtureEffect.prism,FixtureEffect.gobo].contains(e))))
                 ChoiceChip(label:Text(switch(e){FixtureEffect.followShow=>'Auto show',FixtureEffect.colorCycle=>'Color cycle',
-                  FixtureEffect.figureEight=>'Figure 8',FixtureEffect.rgbJump=>'Fast RGB',FixtureEffect.triangleRgb=>'Triangle RGB',_=>e.name}),selected:l.effect==e,
+                  FixtureEffect.figureEight=>'Figure 8',FixtureEffect.rgbJump=>'Fast RGB',FixtureEffect.triangleRgb=>'Triangle RGB',FixtureEffect.pixelRainbow=>'Rainbow',FixtureEffect.pixelBounce=>'Bounce',FixtureEffect.pixelCenter=>'Center out',FixtureEffect.pixelWave=>'Wave',FixtureEffect.matrixDiamond=>'Diamond',FixtureEffect.matrixCross=>'Cross',FixtureEffect.beamFan=>'Beam fan',_=>e.name}),selected:l.effect==e,
                   onSelected:busy?null:(_)=>modify((x)=>x.copyWith(effect:e,
                     parTriangle:e==FixtureEffect.triangleRgb?true:null)))
             ]),
@@ -301,6 +304,11 @@ class _EditorState extends State<Editor> with SingleTickerProviderStateMixin,Wid
                 suffix:'${(l.parWashPower*100).round()}%'),
               slider('Reflection',l.parSpill,0,1,(v)=>modify((x)=>x.copyWith(parSpill:v)),
                 suffix:'${(l.parSpill*100).round()}%')
+            ],
+            if(l.kind==LightKind.curtainBar||l.kind==LightKind.laserBar)...[
+              slider('Beam glow',l.beamGain,0,4,(v)=>modify((x)=>x.copyWith(beamGain:v)),suffix:'${(l.beamGain*100).round()}%'),
+              if(l.kind==LightKind.curtainBar)
+                slider('Beam width',l.beamWidth,.2,2,(v)=>modify((x)=>x.copyWith(beamWidth:v)))
             ],
             if(l.kind==LightKind.sharpy)...[
               slider('Beam glow',l.beamGain,0,4,(v)=>modify((x)=>x.copyWith(beamGain:v)),suffix:'${(l.beamGain*100).round()}%'),
