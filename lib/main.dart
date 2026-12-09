@@ -270,11 +270,32 @@ class _EditorState extends State<Editor> with SingleTickerProviderStateMixin,Wid
               for(final e in FixtureEffect.values.where((e)=>l.kind==LightKind.sharpy||
                 ![FixtureEffect.sweep,FixtureEffect.figureEight,FixtureEffect.prism,FixtureEffect.gobo].contains(e)))
                 ChoiceChip(label:Text(switch(e){FixtureEffect.followShow=>'Auto show',FixtureEffect.colorCycle=>'Color cycle',
-                  FixtureEffect.figureEight=>'Figure 8',_=>e.name}),selected:l.effect==e,
+                  FixtureEffect.figureEight=>'Figure 8',FixtureEffect.rgbJump=>'Fast RGB',_=>e.name}),selected:l.effect==e,
                   onSelected:busy?null:(_)=>modify((x)=>x.copyWith(effect:e)))
             ]),
             slider('Effect speed',l.effectSpeed,.25,1.5,(v)=>modify((x)=>x.copyWith(effectSpeed:v)),
               suffix:'${l.effectSpeed.toStringAsFixed(2)}x'),
+            if(l.kind==LightKind.par)...[
+              const SizedBox(height:8),
+              Text('PAR LED pattern',style:Theme.of(context).textTheme.titleSmall),
+              Wrap(spacing:8,children:[
+                ChoiceChip(label:const Text('All LEDs'),selected:!l.parTriangle,
+                  onSelected:busy?null:(_)=>modify((x)=>x.copyWith(parTriangle:false))),
+                ChoiceChip(label:const Text('Triangle'),selected:l.parTriangle,
+                  onSelected:busy?null:(_)=>modify((x)=>x.copyWith(parTriangle:true)))
+              ]),
+              if(l.parTriangle)
+                slider('LED angle',l.parPatternAngle,-180,180,(v)=>modify((x)=>x.copyWith(parPatternAngle:v)),
+                  suffix:'${l.parPatternAngle.round()}°'),
+              slider('Wash angle',l.parWashAngle,-180,180,(v)=>modify((x)=>x.copyWith(parWashAngle:v)),
+                suffix:'${l.parWashAngle.round()}°'),
+              slider('Wash spread',l.parWashSpread,.15,1,(v)=>modify((x)=>x.copyWith(parWashSpread:v)),
+                suffix:'${(l.parWashSpread*100).round()}%'),
+              slider('Wash glow',l.parWashPower,0,1,(v)=>modify((x)=>x.copyWith(parWashPower:v)),
+                suffix:'${(l.parWashPower*100).round()}%'),
+              slider('Reflection',l.parSpill,0,1,(v)=>modify((x)=>x.copyWith(parSpill:v)),
+                suffix:'${(l.parSpill*100).round()}%')
+            ],
             if(l.kind==LightKind.sharpy)...[
               slider('Beam glow',l.beamGain,0,4,(v)=>modify((x)=>x.copyWith(beamGain:v)),suffix:'${(l.beamGain*100).round()}%'),
               slider('Beam width',l.beamWidth,.2,2,(v)=>modify((x)=>x.copyWith(beamWidth:v))),

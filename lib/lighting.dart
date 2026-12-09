@@ -5,7 +5,7 @@ import 'fixture_assets.dart';
 
 enum LightKind { par, sharpy, ledBar, retroWheel, blinder }
 enum ShowPattern { steady, pulse, chase, sweep }
-enum FixtureEffect { followShow, steady, breathe, beat, chase, alternate, colorCycle, sweep, figureEight, prism, gobo }
+enum FixtureEffect { followShow, steady, breathe, beat, chase, alternate, colorCycle, sweep, figureEight, prism, gobo, rgbJump }
 
 class StageLight {
   final LightKind kind;
@@ -17,23 +17,33 @@ class StageLight {
   final bool gobo;
   final FixtureEffect effect;
   final double beamGain, beamWidth, beamSoftness, effectSpeed, motionRange;
+  final bool parTriangle;
+  final double parPatternAngle, parWashAngle, parWashSpread, parWashPower, parSpill;
   const StageLight({required this.kind, required this.x, required this.y,
     this.angle=0, this.size=0.55, this.intensity=0.8,
     this.color=const Color(0xff66aaff), this.enabled=true, this.showBody=true, this.eyes=4,this.wings=3,
     this.rotationSpeed=0.5,this.gobo=false,this.effect=FixtureEffect.followShow,
-    this.beamGain=1.6,this.beamWidth=.8,this.beamSoftness=.55,this.effectSpeed=1,this.motionRange=35});
+    this.beamGain=1.6,this.beamWidth=.8,this.beamSoftness=.55,this.effectSpeed=1,this.motionRange=35,
+    this.parTriangle=false,this.parPatternAngle=0,this.parWashAngle=0,
+    this.parWashSpread=.55,this.parWashPower=.55,this.parSpill=.25});
   StageLight copyWith({double? x,double? y,double? angle,double? size,
     double? intensity,Color? color,bool? enabled,bool? showBody,int? eyes,int? wings,double? rotationSpeed,bool? gobo,FixtureEffect? effect,double? beamGain,double? beamWidth,
-    double? beamSoftness,double? effectSpeed,double? motionRange}) => StageLight(
+    double? beamSoftness,double? effectSpeed,double? motionRange,
+    bool? parTriangle,double? parPatternAngle,double? parWashAngle,double? parWashSpread,double? parWashPower,double? parSpill}) => StageLight(
       kind:kind,x:x??this.x,y:y??this.y,angle:angle??this.angle,
       size:size??this.size,intensity:intensity??this.intensity,
       color:color??this.color,enabled:enabled??this.enabled,showBody:showBody??this.showBody,
       eyes:eyes??this.eyes,wings:wings??this.wings,rotationSpeed:rotationSpeed??this.rotationSpeed,gobo:gobo??this.gobo,effect:effect??this.effect,beamGain:beamGain??this.beamGain,
       beamWidth:beamWidth??this.beamWidth,beamSoftness:beamSoftness??this.beamSoftness,
-      effectSpeed:effectSpeed??this.effectSpeed,motionRange:motionRange??this.motionRange);
+      effectSpeed:effectSpeed??this.effectSpeed,motionRange:motionRange??this.motionRange,
+      parTriangle:parTriangle??this.parTriangle,parPatternAngle:parPatternAngle??this.parPatternAngle,
+      parWashAngle:parWashAngle??this.parWashAngle,parWashSpread:parWashSpread??this.parWashSpread,
+      parWashPower:parWashPower??this.parWashPower,parSpill:parSpill??this.parSpill);
   Map<String,dynamic> toJson()=>{'kind':kind.name,'x':x,'y':y,'angle':angle,
     'size':size,'intensity':intensity,'color':color.toARGB32(),'enabled':enabled,'showBody':showBody,'eyes':eyes,'wings':wings,'rotationSpeed':rotationSpeed,'gobo':gobo,'effect':effect.name,'beamGain':beamGain,'beamWidth':beamWidth,
-    'beamSoftness':beamSoftness,'effectSpeed':effectSpeed,'motionRange':motionRange};
+    'beamSoftness':beamSoftness,'effectSpeed':effectSpeed,'motionRange':motionRange,
+    'parTriangle':parTriangle,'parPatternAngle':parPatternAngle,'parWashAngle':parWashAngle,
+    'parWashSpread':parWashSpread,'parWashPower':parWashPower,'parSpill':parSpill};
   factory StageLight.fromJson(Map<String,dynamic> j) => StageLight(
     kind:LightKind.values.byName(j['kind'] as String),
     x:(j['x'] as num).toDouble().clamp(0,1).toDouble(),
@@ -52,7 +62,13 @@ class StageLight {
     beamWidth:((j['beamWidth'] as num?)?.toDouble()??.8).clamp(.2,2).toDouble(),
     beamSoftness:((j['beamSoftness'] as num?)?.toDouble()??.55).clamp(0,1).toDouble(),
     effectSpeed:((j['effectSpeed'] as num?)?.toDouble()??1).clamp(.25,1.5).toDouble(),
-    motionRange:((j['motionRange'] as num?)?.toDouble()??35).clamp(0,90).toDouble());
+    motionRange:((j['motionRange'] as num?)?.toDouble()??35).clamp(0,90).toDouble(),
+    parTriangle:j['parTriangle'] as bool? ?? false,
+    parPatternAngle:((j['parPatternAngle'] as num?)?.toDouble()??0).clamp(-180,180).toDouble(),
+    parWashAngle:((j['parWashAngle'] as num?)?.toDouble()??0).clamp(-180,180).toDouble(),
+    parWashSpread:((j['parWashSpread'] as num?)?.toDouble()??.55).clamp(.15,1).toDouble(),
+    parWashPower:((j['parWashPower'] as num?)?.toDouble()??.55).clamp(0,1).toDouble(),
+    parSpill:((j['parSpill'] as num?)?.toDouble()??.25).clamp(0,1).toDouble());
 }
 
 class LightingPainter extends CustomPainter {
@@ -110,8 +126,17 @@ class LightingPainter extends CustomPainter {
     for(var i=0;i<lights.length;i++){
       final original=lights[i];
       final t=beat*original.effectSpeed;
+      const rgb=[Color(0xff00ff24),Color(0xffff1010),Color(0xff1645ff),
+        Color(0xff00efff),Color(0xffb522ff),Color(0xffffba10)];
+      final phase=clock.value*original.effectSpeed;
+      // Distinct saturated colors at constant output, with a short smooth transition.
+      final step=phase.floor();
+      final blend=((phase%1-.84)/.16).clamp(0.0,1.0).toDouble();
       final light=original.effect==FixtureEffect.colorCycle
-        ?original.copyWith(color:HSVColor.fromAHSV(1,(clock.value*45*original.effectSpeed+i*23)%360,.92,1).toColor()):original;
+        ?original.copyWith(color:HSVColor.fromAHSV(1,(clock.value*45*original.effectSpeed+i*23)%360,.92,1).toColor())
+        :original.effect==FixtureEffect.rgbJump
+          ?original.copyWith(color:Color.lerp(rgb[step%rgb.length],rgb[(step+1)%rgb.length],blend)!)
+          :original;
       final origin=Offset(light.x*size.width,light.y*size.height);
       final power=light.enabled?(light.intensity*master*fixtureLevel(light,i,beat)).clamp(0.0,1.0).toDouble():0.0;
       final sweeping=light.effect==FixtureEffect.sweep||light.effect==FixtureEffect.figureEight||
@@ -213,21 +238,60 @@ class LightingPainter extends CustomPainter {
       ..shader=ui.Gradient.radial(Offset.zero,aperture,[
         tint(Colors.white,power*.92),tint(l.color,power*.95),tint(l.color,power*.2)],[0,.52,1]));
   }
+  bool parTriangleContains(Offset p,double angle){
+    // Test the actual fixed LED positions against a rotated triangular group.
+    final a=-angle*math.pi/180;
+    final x=p.dx*math.cos(a)-p.dy*math.sin(a);
+    final y=p.dx*math.sin(a)+p.dy*math.cos(a);
+    const top=-105.0,bottom=52.5;
+    return y>=top&&y<=bottom&&x.abs()<=(y-top)*.577350269;
+  }
   void par(Canvas c,Size screen,StageLight l,double power){
-    final radius=screen.width*(.12+.35*l.size);
-    c.save();c.scale(1,1.4);
-    bloom(c,Offset(0,-radius*.35),radius,l.color,power*.26);
-    c.restore();
     final u=screen.width*l.size;
-    final r=u*.095;
-    bloom(c,Offset.zero,r*2.3,l.color,power*.35);
+    final unit=u*.19/320;
+    final faceRadius=110*unit;
+    final color=l.color;
+    // Directional soft wash, independent of the LED group orientation.
+    if(l.parWashPower>0&&haze>0){
+      c.save();c.rotate(l.parWashAngle*math.pi/180);
+      final length=screen.height*.48;
+      final startWidth=faceRadius*.63;
+      final endWidth=length*(.10+.36*l.parWashSpread);
+      for(var k=0;k<4;k++){
+        final f=1-k*.19;
+        final path=Path()..moveTo(-startWidth*f,0)..lineTo(-endWidth*f,-length)
+          ..quadraticBezierTo(0,-length*.99,endWidth*f,-length)
+          ..lineTo(startWidth*f,0)..close();
+        final amount=power*l.parWashPower*haze*(.06+k*.035);
+        c.drawPath(path,Paint()..blendMode=BlendMode.plus
+          ..maskFilter=MaskFilter.blur(BlurStyle.normal,math.max(1.0,faceRadius*(.7-k*.12)))
+          ..shader=ui.Gradient.linear(Offset.zero,Offset(0,-length),[
+            tint(color,amount),tint(color,amount*.65),tint(color,0)],[0,.28,1]));
+      }
+      c.restore();
+    }
+    // Optional localized reflection approximation, not a detected physical floor.
+    if(l.parSpill>0){
+      c.save();c.translate(0,faceRadius*3.0);c.scale(1,.23);
+      bloom(c,Offset.zero,faceRadius*4.2,color,power*l.parSpill*.38);
+      c.restore();
+    }
+    bloom(c,Offset.zero,faceRadius*2.2,color,power*.23);
     for(var ring=0;ring<4;ring++){
       final count=[6,12,16,20][ring];
-      final rr=[24,47,70,93][ring]/160*r;
+      final rr=[24,47,70,93][ring].toDouble();
       for(var j=0;j<count;j++){
         final a=j*math.pi*2/count+ring*.15;
-        final p=Offset(math.cos(a)*rr,math.sin(a)*rr);
-        c.drawCircle(p,r*.055,Paint()..blendMode=BlendMode.plus..color=tint(l.color,power*.95));
+        final pos=Offset(math.cos(a)*rr,math.sin(a)*rr);
+        if(l.parTriangle&&!parTriangleContains(pos,l.parPatternAngle))continue;
+        final p=pos*unit;
+        final radius=10.0*unit;
+        final level=power*(1-ring*.045);
+        bloom(c,p,radius*2.8,color,level*.46);
+        c.drawCircle(p,radius*.85,Paint()..blendMode=BlendMode.plus
+          ..shader=ui.Gradient.radial(p,radius*.85,[
+            tint(Color.lerp(color,Colors.white,.48)!,level),
+            tint(color,level*.99),tint(color,level*.14)],[0,.65,1]));
       }
     }
   }
