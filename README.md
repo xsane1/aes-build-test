@@ -41,3 +41,5 @@ Six additional original transparent fixture assets: 16-segment frosted MI bar, 3
 
 ## Reference-based optical behavior
 MI bar independent pixel groups, diffuser and additional wipe/scanner programs; wider curtain optics (25–60 degree reference) vs narrow laser tracing; matrix letter masks; Sharpy 8-facet prism and split color; optional fixed 18R/18G/18B PAR mode preserving triangle blackout; separate Retro amber COB, RGB wing and fixed center dimmers; warm blinder hit; corrected legacy LED bar lens alignment. Visual approximations, not exact DMX profiles or photometric simulation. References: Koshi Pixel LED Mi Bar, ATI SP45, DJ Lights India SP08R and SP511, Cameo MATRIX PANEL 10 W RGB, SparkWorld 54 LED RGB PAR, Claypaky Sharpy. No APK build or device test.
+
+Sharpy gobo now uses lens-origin patterned rays rather than disconnected floating spots. Split color uses a contrasting hue derived from the selected color. This is an illustrative aerial effect, not the exact manufacturer's fixed gobo wheel.

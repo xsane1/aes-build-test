@@ -260,7 +260,7 @@ class LightingPainter extends CustomPainter {
         final a=aperture*f,b=(aperture+spread)*f;
         final path=Path()..moveTo(-a,0)..lineTo(-b,-length)..lineTo(b,-length)..lineTo(a,0)..close();
         final strength=gain*haze*(.025+.027*k)/(count>1?3.2:1);
-        final beamColor=l.effect==FixtureEffect.splitColor&&j==1?const Color(0xff205bff):l.color;
+        final beamColor=l.effect==FixtureEffect.splitColor&&j==1?HSVColor.fromColor(l.color).withHue((HSVColor.fromColor(l.color).hue+120)%360).withSaturation(1).toColor():l.color;
         final paint=Paint()..blendMode=BlendMode.plus
           ..shader=ui.Gradient.linear(Offset.zero,Offset(0,-length),[
             tint(beamColor,strength),tint(beamColor,strength*.85),
@@ -482,7 +482,7 @@ class LightingPainter extends CustomPainter {
           final wave=(t*.65%1)*(cols+rows)/2;
           level=.10+.90*math.exp(-(dist-wave).abs()*1.3);break;
         case FixtureEffect.colorWipe:
-          color=HSVColor.fromAHSV(1,((t*.5).floor()*85+(x<((t*.5)%1)*cols?85:0))%360.toDouble(),.95,1).toColor();break;
+          color=HSVColor.fromAHSV(1,(((t*.5).floor()*85+(x<((t*.5)%1)*cols?85:0))%360).toDouble(),.95,1).toColor();break;
         case FixtureEffect.scanner:
           final head=(1-(2*((t*.65)%1)-1).abs())*(cols-1);
           level=(x-head).abs()<.8?1:0;break;
@@ -539,14 +539,19 @@ class LightingPainter extends CustomPainter {
     }
   }
   void goboPattern(Canvas c,Size s,StageLight l,double power){
-    // Stylized rotating aerial pattern, not a physical optical simulation.
-    final center=Offset(0,-s.height*.49);
-    final r=s.width*(.035+.045*l.size);
+    // Aerial approximation of a patterned aperture: rays originate at the lens,
+    // rather than drawing disconnected floating dots in front of the beam.
+    final length=s.height*1.4;
+    final aperture=s.width*l.size*.04;
     final phase=clock.value*l.rotationSpeed*math.pi*2;
     for(var j=0;j<6;j++){
       final a=phase+j*math.pi/3;
-      final p=center+Offset(math.cos(a)*r,math.sin(a)*r);
-      bloom(c,p,r*.44,l.color,power*haze*.24);
+      final end=Offset(math.sin(a)*s.width*.075,-length*(.86+.12*math.cos(a)));
+      final p=Path()..moveTo(-aperture*.17,0)..lineTo(end.dx-aperture*.36,end.dy)
+        ..lineTo(end.dx+aperture*.36,end.dy)..lineTo(aperture*.17,0)..close();
+      final k=power*haze*l.beamGain*.09;
+      c.drawPath(p,Paint()..blendMode=BlendMode.plus
+        ..shader=ui.Gradient.linear(Offset.zero,end,[tint(l.color,k),tint(l.color,k*.65),tint(l.color,0)],[0,.4,1]));
     }
   }
   @override bool shouldRepaint(covariant LightingPainter old)=>true;
