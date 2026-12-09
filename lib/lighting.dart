@@ -5,7 +5,7 @@ import 'fixture_assets.dart';
 
 enum LightKind { par, sharpy, ledBar, retroWheel, blinder }
 enum ShowPattern { steady, pulse, chase, sweep }
-enum FixtureEffect { followShow, steady, breathe, beat, chase, alternate, colorCycle, sweep, figureEight, prism, gobo, rgbJump }
+enum FixtureEffect { followShow, steady, breathe, beat, chase, alternate, colorCycle, sweep, figureEight, prism, gobo, rgbJump, triangleRgb }
 
 class StageLight {
   final LightKind kind;
@@ -132,7 +132,18 @@ class LightingPainter extends CustomPainter {
       // Distinct saturated colors at constant output, with a short smooth transition.
       final step=phase.floor();
       final blend=((phase%1-.84)/.16).clamp(0.0,1.0).toDouble();
-      final light=original.effect==FixtureEffect.colorCycle
+      // An equilateral triangle repeats at 120 degrees. Use three distinct
+      // orientations within that interval, keeping the same geometry and fixed lenses.
+      const triangleColors=[Color(0xff00ff24),Color(0xff1645ff),Color(0xffff1010)];
+      final triangleStep=(phase.floor()%3);
+      final triangleProgram=original.kind==LightKind.par&&
+        (original.effect==FixtureEffect.triangleRgb||
+         (original.effect==FixtureEffect.rgbJump&&original.parTriangle));
+      final light=triangleProgram
+        ?original.copyWith(parTriangle:true,
+          parPatternAngle:original.parPatternAngle+triangleStep*40.0,
+          color:triangleColors[triangleStep])
+        :original.effect==FixtureEffect.colorCycle
         ?original.copyWith(color:HSVColor.fromAHSV(1,(clock.value*45*original.effectSpeed+i*23)%360,.92,1).toColor())
         :original.effect==FixtureEffect.rgbJump
           ?original.copyWith(color:Color.lerp(rgb[step%rgb.length],rgb[(step+1)%rgb.length],blend)!)

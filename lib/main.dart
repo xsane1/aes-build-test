@@ -267,11 +267,14 @@ class _EditorState extends State<Editor> with SingleTickerProviderStateMixin,Wid
             const SizedBox(height:8),
             Text('Fixture effect',style:Theme.of(context).textTheme.titleSmall),
             Wrap(spacing:6,runSpacing:4,children:[
-              for(final e in FixtureEffect.values.where((e)=>l.kind==LightKind.sharpy||
-                ![FixtureEffect.sweep,FixtureEffect.figureEight,FixtureEffect.prism,FixtureEffect.gobo].contains(e)))
+              for(final e in FixtureEffect.values.where((e)=>
+                (e!=FixtureEffect.triangleRgb||l.kind==LightKind.par)&&
+                (l.kind==LightKind.sharpy||
+                ![FixtureEffect.sweep,FixtureEffect.figureEight,FixtureEffect.prism,FixtureEffect.gobo].contains(e))))
                 ChoiceChip(label:Text(switch(e){FixtureEffect.followShow=>'Auto show',FixtureEffect.colorCycle=>'Color cycle',
-                  FixtureEffect.figureEight=>'Figure 8',FixtureEffect.rgbJump=>'Fast RGB',_=>e.name}),selected:l.effect==e,
-                  onSelected:busy?null:(_)=>modify((x)=>x.copyWith(effect:e)))
+                  FixtureEffect.figureEight=>'Figure 8',FixtureEffect.rgbJump=>'Fast RGB',FixtureEffect.triangleRgb=>'Triangle RGB',_=>e.name}),selected:l.effect==e,
+                  onSelected:busy?null:(_)=>modify((x)=>x.copyWith(effect:e,
+                    parTriangle:e==FixtureEffect.triangleRgb?true:null)))
             ]),
             slider('Effect speed',l.effectSpeed,.25,1.5,(v)=>modify((x)=>x.copyWith(effectSpeed:v)),
               suffix:'${l.effectSpeed.toStringAsFixed(2)}x'),
@@ -280,10 +283,13 @@ class _EditorState extends State<Editor> with SingleTickerProviderStateMixin,Wid
               Text('PAR LED pattern',style:Theme.of(context).textTheme.titleSmall),
               Wrap(spacing:8,children:[
                 ChoiceChip(label:const Text('All LEDs'),selected:!l.parTriangle,
-                  onSelected:busy?null:(_)=>modify((x)=>x.copyWith(parTriangle:false))),
+                  onSelected:busy?null:(_)=>modify((x)=>x.copyWith(parTriangle:false,
+                    effect:x.effect==FixtureEffect.triangleRgb?FixtureEffect.rgbJump:null))),
                 ChoiceChip(label:const Text('Triangle'),selected:l.parTriangle,
                   onSelected:busy?null:(_)=>modify((x)=>x.copyWith(parTriangle:true)))
               ]),
+              if(l.parTriangle&&(l.effect==FixtureEffect.triangleRgb||l.effect==FixtureEffect.rgbJump))
+                const Padding(padding:EdgeInsets.symmetric(vertical:6),child:Text('Green → Blue → Red. Three equal-size triangle groups, each rotated by 40°. Only one group lights at a time.',style:TextStyle(fontSize:12,color:Colors.white70))),
               if(l.parTriangle)
                 slider('LED angle',l.parPatternAngle,-180,180,(v)=>modify((x)=>x.copyWith(parPatternAngle:v)),
                   suffix:'${l.parPatternAngle.round()}°'),
