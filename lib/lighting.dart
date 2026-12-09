@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'fixture_assets.dart';
 
 enum LightKind { par, sharpy, ledBar, retroWheel, blinder }
 enum ShowPattern { steady, pulse, chase, sweep }
@@ -10,21 +11,21 @@ class StageLight {
   final double x, y, angle, size, intensity;
   final Color color;
   final bool enabled, showBody;
-  final int eyes;
+  final int eyes, wings;
   final double rotationSpeed;
   final bool gobo;
   const StageLight({required this.kind, required this.x, required this.y,
     this.angle=0, this.size=0.55, this.intensity=0.8,
-    this.color=const Color(0xff66aaff), this.enabled=true, this.showBody=true, this.eyes=4,
+    this.color=const Color(0xff66aaff), this.enabled=true, this.showBody=true, this.eyes=4,this.wings=3,
     this.rotationSpeed=0.5,this.gobo=false});
   StageLight copyWith({double? x,double? y,double? angle,double? size,
-    double? intensity,Color? color,bool? enabled,bool? showBody,int? eyes,double? rotationSpeed,bool? gobo}) => StageLight(
+    double? intensity,Color? color,bool? enabled,bool? showBody,int? eyes,int? wings,double? rotationSpeed,bool? gobo}) => StageLight(
       kind:kind,x:x??this.x,y:y??this.y,angle:angle??this.angle,
       size:size??this.size,intensity:intensity??this.intensity,
       color:color??this.color,enabled:enabled??this.enabled,showBody:showBody??this.showBody,
-      eyes:eyes??this.eyes,rotationSpeed:rotationSpeed??this.rotationSpeed,gobo:gobo??this.gobo);
+      eyes:eyes??this.eyes,wings:wings??this.wings,rotationSpeed:rotationSpeed??this.rotationSpeed,gobo:gobo??this.gobo);
   Map<String,dynamic> toJson()=>{'kind':kind.name,'x':x,'y':y,'angle':angle,
-    'size':size,'intensity':intensity,'color':color.toARGB32(),'enabled':enabled,'showBody':showBody,'eyes':eyes,'rotationSpeed':rotationSpeed,'gobo':gobo};
+    'size':size,'intensity':intensity,'color':color.toARGB32(),'enabled':enabled,'showBody':showBody,'eyes':eyes,'wings':wings,'rotationSpeed':rotationSpeed,'gobo':gobo};
   factory StageLight.fromJson(Map<String,dynamic> j) => StageLight(
     kind:LightKind.values.byName(j['kind'] as String),
     x:(j['x'] as num).toDouble().clamp(0,1).toDouble(),
@@ -35,6 +36,7 @@ class StageLight {
     color:Color(j['color'] as int),enabled:j['enabled'] as bool? ?? true,
     showBody:j['showBody'] as bool? ?? false,
     eyes:[2,4,8].contains(j['eyes'])?j['eyes'] as int:4,
+    wings:j['wings']==4?4:3,
     rotationSpeed:((j['rotationSpeed'] as num?)?.toDouble()??.5).clamp(-2.0,2.0).toDouble(),
     gobo:j['gobo'] as bool? ?? false);
 }
@@ -86,7 +88,8 @@ class LightingPainter extends CustomPainter {
       final power=light.enabled?(light.intensity*master*envelope(i,beat)).clamp(0.0,1.0).toDouble():0.0;
       final sweep=(pattern==ShowPattern.sweep&&light.kind==LightKind.sharpy)
         ? 27*math.sin(beat*math.pi*.25+i*.8):0.0;
-      final angle=(light.angle+sweep)*math.pi/180;
+      final rotation=light.kind==LightKind.retroWheel&&light.enabled?clock.value*light.rotationSpeed*math.pi*2:0.0;
+      final angle=(light.angle+sweep)*math.pi/180+rotation;
       canvas.save();canvas.translate(origin.dx,origin.dy);canvas.rotate(angle);
       if(light.showBody)drawBody(canvas,size,light,sweep*math.pi/180);
       if(power>.002){
@@ -147,18 +150,20 @@ class LightingPainter extends CustomPainter {
   }
   void par(Canvas c,Size screen,StageLight l,double power){
     final radius=screen.width*(.12+.35*l.size);
-    // A soft wash is intentionally weaker than the lens highlight.
     c.save();c.scale(1,1.4);
     bloom(c,Offset(0,-radius*.35),radius,l.color,power*.26);
     c.restore();
-    bloom(c,Offset.zero,screen.width*.065*l.size,l.color,power*.65);
-    final r=screen.width*.022*l.size;
-    for(var j=0;j<7;j++){
-      final a=j*math.pi/3;
-      final p=j==6?Offset.zero:Offset(math.cos(a)*r,math.sin(a)*r);
-      bloom(c,p,r*.53,l.color,power*.58);
-      c.drawCircle(p,r*.22,Paint()..blendMode=BlendMode.plus
-        ..color=tint(Colors.white,power*.55));
+    final u=screen.width*l.size;
+    final r=u*.095;
+    bloom(c,Offset.zero,r*2.3,l.color,power*.35);
+    for(var ring=0;ring<4;ring++){
+      final count=[6,12,16,20][ring];
+      final rr=[24,47,70,93][ring]/160*r;
+      for(var j=0;j<count;j++){
+        final a=j*math.pi*2/count+ring*.15;
+        final p=Offset(math.cos(a)*rr,math.sin(a)*rr);
+        c.drawCircle(p,r*.055,Paint()..blendMode=BlendMode.plus..color=tint(l.color,power*.95));
+      }
     }
   }
   void ledBar(Canvas c,Size screen,StageLight l,double power,double beat,int index){
@@ -173,29 +178,21 @@ class LightingPainter extends CustomPainter {
         Paint()..blendMode=BlendMode.plus..color=tint(l.color,power*chase));
     }
   }
-  // Original procedural fixture drawings. No external product photos or logos.
-  Paint metal(Rect rect)=>Paint()..shader=ui.Gradient.linear(
-    rect.topLeft,rect.bottomRight,[const Color(0xff4a4e54),
-    const Color(0xff17191d),const Color(0xff090a0c),const Color(0xff303339)],[0,.28,.76,1]);
-  void housing(Canvas c,Rect r,double corner){
-    final shape=RRect.fromRectAndRadius(r,Radius.circular(corner));
-    c.drawRRect(shape.shift(Offset(0,r.height*.08)),Paint()..color=const Color(0x99000000));
-    c.drawRRect(shape,metal(r));
-    c.drawRRect(shape,Paint()..style=PaintingStyle.stroke..strokeWidth=1
-      ..color=const Color(0xff555961));
-  }
-  void socket(Canvas c,Offset p,double r){
-    c.drawCircle(p,r,Paint()..color=const Color(0xff08090b));
-    c.drawCircle(p,r*.92,Paint()..shader=ui.Gradient.radial(p-Offset(r*.22,r*.25),r*1.4,
-      [const Color(0xff707178),const Color(0xff282a2e),const Color(0xff111215)],[0,.38,1]));
-    c.drawCircle(p,r*.64,Paint()..color=const Color(0xff211f1d));
-    c.drawCircle(p,r*.84,Paint()..style=PaintingStyle.stroke..strokeWidth=r*.08
-      ..color=const Color(0xff737476));
+  // Transparent image sprites are pre-rasterized once, not rebuilt every frame.
+  void sprite(Canvas c,String name,Rect dst,{Color? color,double power=1}){
+    final image=FixtureAssets.images[name];
+    if(image==null)return;
+    final paint=Paint()..filterQuality=FilterQuality.medium;
+    if(color!=null){
+      paint.blendMode=BlendMode.plus;
+      paint.colorFilter=ColorFilter.mode(tint(color,power),BlendMode.srcIn);
+    }
+    c.drawImageRect(image,Rect.fromLTWH(0,0,image.width.toDouble(),image.height.toDouble()),dst,paint);
   }
   List<Offset> blinderCells(Size s,StageLight l){
     final unit=s.width*.066*l.size;
-    final columns=l.eyes==2?2:4;
-    final rows=l.eyes==8?2:1;
+    final columns=l.eyes==8?4:2;
+    final rows=l.eyes==2?1:2;
     return [for(var y=0;y<rows;y++)for(var x=0;x<columns;x++)
       Offset((x-(columns-1)/2)*unit,(y-(rows-1)/2)*unit)];
   }
@@ -203,65 +200,26 @@ class LightingPainter extends CustomPainter {
     final u=s.width*l.size;
     switch(l.kind){
       case LightKind.par:
-        final r=u*.044;
-        c.drawCircle(Offset(0,r*.12),r*1.16,Paint()..color=const Color(0xff111216));
-        c.drawCircle(Offset.zero,r*1.08,metal(Rect.fromCircle(center:Offset.zero,radius:r)));
-        c.drawCircle(Offset.zero,r*.84,Paint()..color=const Color(0xff111215));
-        for(var j=0;j<7;j++){
-          final a=j*math.pi/3;
-          socket(c,j==6?Offset.zero:Offset(math.cos(a)*u*.022,math.sin(a)*u*.022),u*.009);
-        }
+        sprite(c,'par',Rect.fromCenter(center:Offset.zero,width:u*.19,height:u*.19));
         break;
       case LightKind.sharpy:
-        // Base and yoke remain steady while the head rotates in the image plane.
         c.save();c.rotate(-sweep);
-        housing(c,Rect.fromCenter(center:Offset(0,u*.088),width:u*.116,height:u*.039),u*.007);
-        final yoke=Path()..moveTo(-u*.052,u*.08)..lineTo(-u*.052,u*.023)
-          ..quadraticBezierTo(-u*.052,u*.012,-u*.035,u*.012)
-          ..lineTo(u*.035,u*.012)..quadraticBezierTo(u*.052,u*.012,u*.052,u*.023)
-          ..lineTo(u*.052,u*.08);
-        c.drawPath(yoke,Paint()..color=const Color(0xff282b31)..style=PaintingStyle.stroke
-          ..strokeWidth=u*.015..strokeCap=StrokeCap.round);
+        sprite(c,'sharpy_base',Rect.fromCenter(center:Offset(0,u*.035),width:u*.22,height:u*.22));
         c.restore();
-        housing(c,Rect.fromCenter(center:Offset(0,u*.026),width:u*.071,height:u*.087),u*.015);
-        socket(c,Offset.zero,u*.024);
+        sprite(c,'sharpy_head',Rect.fromCenter(center:Offset.zero,width:u*.095,height:u*.13));
         break;
       case LightKind.ledBar:
         final w=s.width*(.13+.35*l.size);
-        housing(c,Rect.fromCenter(center:Offset.zero,width:w*1.06,height:w*.115),w*.018);
-        for(var j=0;j<12;j++){
-          socket(c,Offset(-w/2+w/12*(j+.5),0),w*.028);
-        }
+        sprite(c,'bar',Rect.fromCenter(center:Offset.zero,width:w*1.09,height:w*1.09*68/480));
         break;
       case LightKind.blinder:
-        final cells=blinderCells(s,l);
         final unit=u*.066;
-        final columns=l.eyes==2?2:4;
-        final rows=l.eyes==8?2:1;
-        housing(c,Rect.fromCenter(center:Offset.zero,width:columns*unit+unit*.24,
-          height:rows*unit+unit*.24),unit*.13);
-        for(final p in cells){socket(c,p,unit*.44);}
+        final cols=l.eyes==8?4:2,rows=l.eyes==2?1:2;
+        sprite(c,'blinder${l.eyes}',Rect.fromCenter(center:Offset.zero,width:unit*(cols+.24),height:unit*(rows+.24)));
         break;
       case LightKind.retroWheel:
-        final r=u*.115;
-        final rim=Path();
-        for(var j=0;j<6;j++){
-          final a=j*math.pi/3-math.pi/2;
-          final p=Offset(math.cos(a)*r,math.sin(a)*r);
-          if(j==0){rim.moveTo(p.dx,p.dy);}else{rim.lineTo(p.dx,p.dy);}
-        }
-        rim.close();
-        c.drawPath(rim,metal(Rect.fromCircle(center:Offset.zero,radius:r)));
-        c.drawPath(rim,Paint()..style=PaintingStyle.stroke..strokeWidth=1.1..color=const Color(0xff666970));
-        for(var j=0;j<3;j++){
-          final a=j*math.pi*2/3-math.pi/2;
-          socket(c,Offset(math.cos(a)*r*.50,math.sin(a)*r*.50),r*.24);
-        }
-        socket(c,Offset.zero,r*.15);
-        for(var j=0;j<36;j++){
-          final a=j*math.pi*2/36;
-          socket(c,Offset(math.cos(a)*r*.77,math.sin(a)*r*.77),r*.035);
-        }
+        // The fixed mounting hub is below the complete rotating wing assembly.
+        sprite(c,'wheel${l.wings}',Rect.fromCenter(center:Offset.zero,width:u*.29,height:u*.29));
         break;
     }
   }
@@ -279,25 +237,18 @@ class LightingPainter extends CustomPainter {
     }
   }
   void retroWheel(Canvas c,Size s,StageLight l,double power){
-    final r=s.width*l.size*.115;
-    final phase=clock.value*l.rotationSpeed*math.pi*2;
-    const warm=Color(0xffffbb65);
-    for(var j=0;j<3;j++){
-      final a=j*math.pi*2/3-math.pi/2;
-      final p=Offset(math.cos(a)*r*.50,math.sin(a)*r*.50);
-      final level=power*(.37+.63*(.5+.5*math.cos(a-phase)));
-      bloom(c,p,r*.65,warm,level*.55);
-      c.drawCircle(p,r*.18,Paint()..blendMode=BlendMode.plus..color=tint(warm,level*.85));
+    final u=s.width*l.size;
+    final dst=Rect.fromCenter(center:Offset.zero,width:u*.29,height:u*.29);
+    final key='wheel${l.wings}';
+    final r=u*.145;
+    for(var j=0;j<l.wings;j++){
+      final a=j*math.pi*2/l.wings-math.pi/2+(l.wings==4?math.pi/4:0);
+      final p=Offset(math.cos(a)*r*.65,math.sin(a)*r*.65);
+      bloom(c,p,r*.65,l.color,power*.15);
     }
-    for(var j=0;j<36;j++){
-      final a=j*math.pi*2/36;
-      final p=Offset(math.cos(a)*r*.77,math.sin(a)*r*.77);
-      final level=power*(.12+.88*math.pow(.5+.5*math.cos(a-phase),3).toDouble());
-      bloom(c,p,r*.13,l.color,level*.4);
-      c.drawCircle(p,r*.031,Paint()..blendMode=BlendMode.plus..color=tint(l.color,level));
-    }
-    bloom(c,Offset.zero,r*.31,l.color,power*.48);
-    c.drawCircle(Offset.zero,r*.09,Paint()..blendMode=BlendMode.plus..color=tint(Colors.white,power*.7));
+    sprite(c,'${key}_rgb',dst,color:l.color,power:power*.92);
+    sprite(c,'${key}_cob',dst,color:const Color(0xffffc16b),power:power*.98);
+    bloom(c,Offset.zero,r*.42,l.color,power*.35);
   }
   void goboPattern(Canvas c,Size s,StageLight l,double power){
     // Stylized rotating aerial pattern, not a physical optical simulation.

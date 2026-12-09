@@ -7,8 +7,13 @@ import 'package:flutter/scheduler.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'lighting.dart';
+import 'fixture_assets.dart';
 
-void main()=>runApp(const LightingApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await FixtureAssets.load();
+  runApp(const LightingApp());
+}
 class LightingApp extends StatelessWidget{
   const LightingApp({super.key});
   @override Widget build(BuildContext context)=>MaterialApp(
@@ -247,6 +252,9 @@ class _EditorState extends State<Editor> with SingleTickerProviderStateMixin,Wid
             SwitchListTile(contentPadding:EdgeInsets.zero,dense:true,title:const Text('Full fixture body'),
               subtitle:const Text('Off = lighting effect only'),
               value:l.showBody,onChanged:busy?null:(v)=>modify((x)=>x.copyWith(showBody:v))),
+            if(l.kind==LightKind.retroWheel)
+              Wrap(spacing:8,children:[for(final n in [3,4])ChoiceChip(label:Text('$n wing'),
+                selected:l.wings==n,onSelected:busy?null:(_)=>modify((x)=>x.copyWith(wings:n)))]),
             if(l.kind==LightKind.blinder)
               Wrap(spacing:8,children:[for(final n in [2,4,8])ChoiceChip(label:Text('$n eye'),
                 selected:l.eyes==n,onSelected:busy?null:(_)=>modify((x)=>x.copyWith(eyes:n)))]),
